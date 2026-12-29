@@ -9,6 +9,7 @@ jobs:
         run: |
           set -euo pipefail
           TC="$HOME/tc"; mkdir -p "$TC"; cd "$TC"
+          curl -fsSL --connect-timeout 15 --max-time 180 --retry 3 https://micro.mamba.pm/api/micromamba/osx-64/latest | tar -xj bin/micromamba
           ./bin/micromamba create -y -q -p "$TC/env" -c conda-forge clang-23 llvm-tools-23
       - name: wrappers
         timeout-minutes: 2

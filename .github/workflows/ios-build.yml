@@ -18,7 +18,7 @@ permissions:
 
 jobs:
   build:
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 180
     steps:
       - uses: actions/checkout@v5
@@ -42,16 +42,54 @@ jobs:
           echo "kind=$BT3_PERSONAL_BUILD version=$BT3_IOS_VER"
           cat port/src/gs/bt3_ios_ver.h
 
-      - name: Tools (LLVM 22 or newer, shaders, ninja)
+      - name: Tools (LLVM 23.1.7 conda-forge, shaders, headers for the pass plugin)
         run: |
-          brew install llvm shaderc spirv-cross ninja
-          echo "BT3_LLVM=$(brew --prefix llvm)/bin" >> "$GITHUB_ENV"
-          "$(brew --prefix llvm)/bin/clang" --version | head -1
+          set -euo pipefail
+          TC="$HOME/tc"
+          mkdir -p "$TC/bin-tools"
+          cd "$TC"
+          curl -Ls https://micro.mamba.pm/api/micromamba/osx-64/latest | tar -xj bin/micromamba
+          ./bin/micromamba create -y -q -p "$TC/env" -c conda-forge clang-23 llvm-tools-23 shaderc spirv-cross
+          mkdir -p "$TC/llvm-tc/bin"
+          for f in "$TC/env/bin/"*-23; do
+            b=$(basename "$f")
+            ln -sf "$f" "$TC/llvm-tc/bin/${b%-23}"
+          done
+          # LLVM 23.1.7 headers for the macwin pass plugin (conda-forge ships no headers)
+          curl -fsSL -o "$TC/llvm-src.tar.xz" https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.7/llvm-project-23.1.7.src.tar.xz
+          mkdir -p "$TC/src"
+          tar -xJf "$TC/llvm-src.tar.xz" -C "$TC/src"
+          cmake -S "$TC/src/llvm-project-23.1.7.src/llvm" -B "$TC/llvm-build" \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DLLVM_TARGETS_TO_BUILD=AArch64 \
+            -DLLVM_TABLEGEN="$TC/env/bin/llvm-tblgen-23" \
+            -DLLVM_INCLUDE_TESTS=OFF -DLLVM_INCLUDE_EXAMPLES=OFF -DLLVM_INCLUDE_BENCHMARKS=OFF \
+            -DLLVM_INCLUDE_DOCS=OFF -DLLVM_ENABLE_BINDINGS=OFF -DLLVM_ENABLE_TERMINFO=OFF \
+            -DLLVM_ENABLE_ZLIB=OFF -DLLVM_ENABLE_ZSTD=OFF -DLLVM_ENABLE_LIBXML2=OFF \
+            -DLLVM_ENABLE_Z3_SOLVER=OFF \
+            -DCMAKE_INSTALL_PREFIX="$TC/llvm-tc"
+          cmake --build "$TC/llvm-build" --target install-llvm-headers
+          cat > "$TC/llvm-tc/bin/llvm-config" <<EOF
+          #!/bin/sh
+          for a in "\$@"; do
+            case "\$a" in
+              --cxxflags) printf '%s ' "-I$TC/llvm-tc/include" "-std=c++17" "-fno-exceptions" "-funwind-tables" "-fno-rtti" "-D_GNU_SOURCE" "-D__STDC_CONSTANT_MACROS" "-D__STDC_FORMAT_MACROS" "-D__STDC_LIMIT_MACROS" ;;
+              --ldflags) ;;
+              --version) printf '%s' "23.1.7" ;;
+            esac
+          done
+          echo
+          EOF
+          chmod +x "$TC/llvm-tc/bin/llvm-config"
+          echo "BT3_LLVM=$TC/llvm-tc/bin" >> "$GITHUB_ENV"
+          echo "$TC/env/bin" >> "$GITHUB_PATH"
+          "$TC/llvm-tc/bin/clang" --version | head -1
+          echo "headers: $(ls "$TC/llvm-tc/include/llvm/IR/IRBuilder.h" 2>/dev/null || echo MISSING)"
 
-      - name: Python (libclang, for the pointer pass)
+      - name: Python (libclang, ninja)
         run: |
           python3 -m venv "$GITHUB_WORKSPACE/.venv"
-          "$GITHUB_WORKSPACE/.venv/bin/pip" install --quiet libclang
+          "$GITHUB_WORKSPACE/.venv/bin/pip" install --quiet libclang ninja
           echo "$GITHUB_WORKSPACE/.venv/bin" >> "$GITHUB_PATH"
 
       - name: SDL3 for iOS (static; 3.4.12)

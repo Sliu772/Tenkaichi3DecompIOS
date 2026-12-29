@@ -99,6 +99,7 @@ jobs:
           TC="$HOME/tc"
           # conda clang appends the host macOS SDK as a second -isysroot even for iOS targets: wrappers set
           # SDKROOT only for iOS-targeted compiler invocations (the macwin plugin itself is a host macOS tool)
+          rm -f "$TC/llvm-tc/bin/clang" "$TC/llvm-tc/bin/clang++"
           cat > "$TC/llvm-tc/bin/clang" <<EOF
           #!/bin/sh
           case " \$* " in

@@ -115,6 +115,7 @@ jobs:
           BT3_IOS_VER: ${{ inputs.version }}
         run: |
           set -o pipefail
+          export SDKROOT="$(xcrun --sdk iphoneos --show-sdk-path)"
           { python3 port/tools/undefined.py && python3 port/tools/link.py && python3 port/tools/ios_app.py ; } 2>&1 | tee build.log
 
       - name: No skipped files

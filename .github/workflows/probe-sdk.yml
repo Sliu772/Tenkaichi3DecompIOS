@@ -1,0 +1,35 @@
+name: probe-sdk
+on: workflow_dispatch
+jobs:
+  probe:
+    runs-on: macos-15-intel
+    timeout-minutes: 8
+    steps:
+      - name: env
+        run: |
+          set -euo pipefail
+          TC="$HOME/tc"; mkdir -p "$TC"; cd "$TC"
+          curl -fsSL --connect-timeout 15 --max-time 180 --retry 3 https://micro.mamba.pm/api/micromamba/osx-64/latest | tar -xj bin/micromamba
+          ./bin/micromamba create -y -q -p "$TC/env" -c conda-forge clang-23
+          mkdir -p "$TC/llvm-tc/bin"
+          for f in "$TC/env/bin/"*-23; do b=$(basename "$f"); ln -sf "$f" "$TC/llvm-tc/bin/${b%-23}"; done
+      - name: wrappers
+        timeout-minutes: 2
+        run: |
+          set -euxo pipefail
+          TC="$HOME/tc"
+          cat > "$TC/llvm-tc/bin/clang" <<EOF
+          #!/bin/sh
+          case " \$* " in
+            *"--target=arm64-apple-ios"*) export SDKROOT="\$BT3_IOS_SDK" ;;
+          esac
+          exec "$TC/env/bin/clang-23" "\$@"
+          EOF
+          chmod +x "$TC/llvm-tc/bin/clang"
+          echo "before xcrun"
+          echo "BT3_IOS_SDK=$(xcrun --sdk iphoneos --show-sdk-path)" >> "$GITHUB_ENV"
+          echo "after xcrun"
+          cat "$TC/llvm-tc/bin/clang"
+          echo "before clang"
+          "$TC/llvm-tc/bin/clang" --version | head -1
+          echo "after clang"

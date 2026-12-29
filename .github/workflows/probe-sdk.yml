@@ -6,9 +6,11 @@ jobs:
     steps:
       - run: |
           set -x
-          xcode-select -p
-          xcrun --sdk iphoneos --show-sdk-path; echo "rc=$?"
-          xcrun --show-sdk-path; echo "rc=$?"
-          ls /Applications | grep -i xcode
-          xcodebuild -version -sdk iphoneos Path; echo "rc=$?"
-          ls "$(xcrun --sdk iphoneos --show-sdk-path)/System/Library/Frameworks/CoreImage.framework/Headers/CIContext.h" 2>&1 || true
+          SDK="$(xcrun --sdk iphoneos --show-sdk-path)"
+          echo "SDK=$SDK"
+          ls "$SDK/System/Library/Frameworks/OpenGLES.framework/Headers/ES3/gl.h" 2>&1 || true
+          ls "$SDK/System/Library/Frameworks/OpenGLES.framework/Headers/EAGL.h" 2>&1 || true
+          find "$SDK/System/Library/Frameworks/OpenGLES.framework" -maxdepth 3 2>&1 | head -30 || true
+          sed -n '1,40p' "$SDK/System/Library/Frameworks/CoreImage.framework/Headers/CIContext.h"
+          echo "--- env ---"
+          env | grep -E 'SDK|DEVELOPER|XC' || true

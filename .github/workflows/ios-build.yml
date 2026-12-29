@@ -82,6 +82,24 @@ jobs:
           echo
           EOF
           chmod +x "$TC/llvm-tc/bin/llvm-config"
+          # conda clang appends the host macOS SDK as a second -isysroot even for iOS targets: wrappers set
+          # SDKROOT only for iOS-targeted compiler invocations (the macwin plugin itself is a host macOS tool)
+          cat > "$TC/llvm-tc/bin/clang" <<EOF
+          #!/bin/sh
+          case " \$* " in
+            *"--target=arm64-apple-ios"*) export SDKROOT="\$BT3_IOS_SDK" ;;
+          esac
+          exec "$TC/env/bin/clang-23" "\$@"
+          EOF
+          cat > "$TC/llvm-tc/bin/clang++" <<EOF
+          #!/bin/sh
+          case " \$* " in
+            *"--target=arm64-apple-ios"*) export SDKROOT="\$BT3_IOS_SDK" ;;
+          esac
+          exec "$TC/env/bin/clang++-23" "\$@"
+          EOF
+          chmod +x "$TC/llvm-tc/bin/clang" "$TC/llvm-tc/bin/clang++"
+          echo "BT3_IOS_SDK=$(xcrun --sdk iphoneos --show-sdk-path)" >> "$GITHUB_ENV"
           echo "BT3_LLVM=$TC/llvm-tc/bin" >> "$GITHUB_ENV"
           echo "$TC/env/bin" >> "$GITHUB_PATH"
           "$TC/llvm-tc/bin/clang" --version | head -1
@@ -115,7 +133,6 @@ jobs:
           BT3_IOS_VER: ${{ inputs.version }}
         run: |
           set -o pipefail
-          export SDKROOT="$(xcrun --sdk iphoneos --show-sdk-path)"
           { python3 port/tools/undefined.py && python3 port/tools/link.py && python3 port/tools/ios_app.py ; } 2>&1 | tee build.log
 
       - name: No skipped files

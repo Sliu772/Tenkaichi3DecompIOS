@@ -48,7 +48,7 @@ jobs:
           TC="$HOME/tc"
           mkdir -p "$TC/bin-tools"
           cd "$TC"
-          curl -Ls https://micro.mamba.pm/api/micromamba/osx-64/latest | tar -xj bin/micromamba
+          curl -fsSL --connect-timeout 15 --max-time 180 --retry 3 https://micro.mamba.pm/api/micromamba/osx-64/latest | tar -xj bin/micromamba
           ./bin/micromamba create -y -q -p "$TC/env" -c conda-forge clang-23 llvm-tools-23 shaderc spirv-cross
           mkdir -p "$TC/llvm-tc/bin"
           for f in "$TC/env/bin/"*-23; do
@@ -56,7 +56,7 @@ jobs:
             ln -sf "$f" "$TC/llvm-tc/bin/${b%-23}"
           done
           # LLVM 23.1.7 headers for the macwin pass plugin (conda-forge ships no headers)
-          curl -fsSL -o "$TC/llvm-src.tar.xz" https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.7/llvm-project-23.1.7.src.tar.xz
+          curl -fsSL --connect-timeout 15 --max-time 900 --retry 3 -o "$TC/llvm-src.tar.xz" https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.7/llvm-project-23.1.7.src.tar.xz
           mkdir -p "$TC/src"
           tar -xJf "$TC/llvm-src.tar.xz" -C "$TC/src"
           cmake -S "$TC/src/llvm-project-23.1.7.src/llvm" -B "$TC/llvm-build" \

@@ -14,8 +14,9 @@ jobs:
           ln -sf "$TC/env/bin/clang-23" "$TC/llvm-tc/bin/clang"
           ln -sf "$TC/env/bin/clang++-23" "$TC/llvm-tc/bin/clang++"
           SDK="$(xcrun --sdk iphoneos --show-sdk-path)"
-          echo "SDK=$SDK"
-          printf '#import <CoreImage/CoreImage.h>\nint f(void){return 0;}\n' > t.m
-          "$TC/llvm-tc/bin/clang" -v --target=arm64-apple-ios15.0 -isysroot "$SDK" -x objective-c -c t.m -o t.o 2>&1 | tail -70
-          echo "rc=$?"
-          "$TC/env/bin/clang-23" --version | head -1
+          export SDKROOT="$SDK"
+          echo "SDK=$SDK SDKROOT=$SDKROOT xcrun-default=$(xcrun --show-sdk-path)"
+          printf '#import <CoreImage/CoreImage.h>\n#import <OpenGLES/ES3/gl.h>\nint f(void){return 0;}\n' > t.m
+          "$TC/llvm-tc/bin/clang" -v --target=arm64-apple-ios15.0 -isysroot "$SDK" -x objective-c -c t.m -o t.o 2>&1 | tail -40
+          echo "rc=${PIPESTATUS[0]}"
+          ls -l t.o 2>&1 || true

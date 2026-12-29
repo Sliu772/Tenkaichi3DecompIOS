@@ -68,6 +68,7 @@ jobs:
             -DLLVM_ENABLE_ZLIB=OFF -DLLVM_ENABLE_ZSTD=OFF -DLLVM_ENABLE_LIBXML2=OFF \
             -DLLVM_ENABLE_Z3_SOLVER=OFF \
             -DCMAKE_INSTALL_PREFIX="$TC/llvm-tc"
+          cmake --build "$TC/llvm-build" --target analysis_gen vt_gen
           cmake --build "$TC/llvm-build" --target install-llvm-headers
           cat > "$TC/llvm-tc/bin/llvm-config" <<EOF
           #!/bin/sh

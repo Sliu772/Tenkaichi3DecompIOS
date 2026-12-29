@@ -1,0 +1,14 @@
+name: probe-sdk
+on: workflow_dispatch
+jobs:
+  probe:
+    runs-on: macos-15-intel
+    steps:
+      - run: |
+          set -x
+          xcode-select -p
+          xcrun --sdk iphoneos --show-sdk-path; echo "rc=$?"
+          xcrun --show-sdk-path; echo "rc=$?"
+          ls /Applications | grep -i xcode
+          xcodebuild -version -sdk iphoneos Path; echo "rc=$?"
+          ls "$(xcrun --sdk iphoneos --show-sdk-path)/System/Library/Frameworks/CoreImage.framework/Headers/CIContext.h" 2>&1 || true
